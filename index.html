@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>나의 계획표</title>
+  <meta name="theme-color" content="#4f6bff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="계획표">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <div id="modeBanner" class="banner" hidden></div>
+
+  <!-- 로그인 (Firebase 연결 시에만) -->
+  <section id="authView" class="auth" hidden>
+    <h1>나의 계획표</h1>
+    <p class="muted">로그인하면 폰·태블릿·PC 어디서든 같은 계획표를 볼 수 있어요.</p>
+    <form id="authForm" class="auth-form">
+      <input id="authEmail" type="email" placeholder="이메일" autocomplete="email" required>
+      <input id="authPassword" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" minlength="6" required>
+      <button type="submit" class="primary">로그인</button>
+      <button type="button" id="signupBtn" class="secondary">처음이에요 · 회원가입</button>
+      <p id="authError" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- 주간 계획표 -->
+  <section id="weekView" hidden>
+    <header class="week-top">
+      <h1 id="weekTitle" class="week-title" title="눌러서 이름 바꾸기"></h1>
+      <div class="week-nav">
+        <a id="prevWeek" class="arrow" href="#/" title="지난 주">◀</a>
+        <span id="weekRange" class="week-range"></span>
+        <a id="nextWeek" class="arrow" href="#/" title="다음 주">▶</a>
+        <a id="thisWeek" class="text-btn" href="#/">이번 주로</a>
+      </div>
+      <div class="tools">
+        <label class="range">
+          <select id="startHour" aria-label="시작 시각"></select>
+          <span>~</span>
+          <select id="endHour" aria-label="끝 시각"></select>
+        </label>
+        <a href="#/cal" class="btn secondary">📅 달력</a>
+        <a href="#/books" class="btn secondary">📖 독서</a>
+        <a href="#/list" class="btn secondary">📚 할 일 모음</a>
+        <span class="account">
+          <span id="userEmail" class="user-email"></span>
+          <button id="logoutBtn" class="text-btn" hidden>로그아웃</button>
+        </span>
+      </div>
+    </header>
+    <p class="hint">빈 칸을 누르면 일정 추가 · 일정을 누르면 고치기 · <b>요일</b>을 누르면 그날 계획표</p>
+    <div class="week">
+      <div id="weekHead" class="week-head"></div>
+      <div id="weekBody" class="week-body"></div>
+    </div>
+  </section>
+
+  <!-- 하루 계획표 -->
+  <section id="dayView" class="day-wrap" hidden>
+    <nav class="day-top">
+      <a id="dayBack" href="#/" class="btn secondary">← 주간 계획표</a>
+      <span class="nav-right">
+        <a href="#/cal" class="btn secondary">📅 달력</a>
+        <a href="#/books" class="btn secondary">📖 독서</a>
+        <a href="#/list" class="btn secondary">📚 할 일 모음</a>
+      </span>
+    </nav>
+
+    <div class="day-nav">
+      <a id="prevDay" class="arrow" href="#/"></a>
+      <div class="day-head-box">
+        <h1 id="dayTitle" class="day-title"></h1>
+        <div id="dayDate" class="day-date"></div>
+      </div>
+      <a id="nextDay" class="arrow" href="#/"></a>
+    </div>
+
+    <section class="card routine-card">
+      <h2>🕒 하루 일과 <button id="addRoutine" class="text-btn">+ 일과 추가</button></h2>
+      <ul id="routineList" class="routine-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>✅ 해야 할 일 <span id="progressText" class="progress-text"></span></h2>
+      <div class="bar"><i id="progressBar"></i></div>
+      <table class="todo">
+        <thead>
+          <tr>
+            <th class="c-check">완료</th>
+            <th>할 일</th>
+            <th class="c-time">시간</th>
+            <th class="c-min">소요 시간</th>
+            <th class="c-del"></th>
+          </tr>
+        </thead>
+        <tbody id="todoBody"></tbody>
+      </table>
+      <p id="todoEmpty" class="empty">아래 칸에 해야 할 일과 시간을 적고 <b>추가</b>를 눌러요.</p>
+      <form id="addTodo" class="add-todo">
+        <input id="todoText" type="text" placeholder="해야 할 일 (예: 수학 익힘책 3쪽)" autocomplete="off" required>
+        <input id="todoTime" type="time" aria-label="시간" title="시간을 정하면 주간 계획표에도 나와요" required>
+        <button type="submit" class="primary">추가</button>
+      </form>
+      <details id="picker" class="picker">
+        <summary>📚 할 일 모음에서 고르기</summary>
+        <div id="pickerBody"></div>
+      </details>
+      <div class="day-footer">
+        <span id="totalMin"></span>
+        <button id="resetDay" class="text-btn">체크 모두 지우기</button>
+      </div>
+    </section>
+
+    <section class="card reading-card">
+      <h2>📖 독서 기록 <button id="addReading" class="read-add">+ 독서 기록</button></h2>
+      <ul id="dayReading" class="read-list"></ul>
+    </section>
+  </section>
+
+  <!-- 할 일 모음 -->
+  <section id="listView" class="day-wrap" hidden>
+    <nav class="day-top">
+      <a href="#/" class="btn secondary">← 주간 계획표</a>
+    </nav>
+    <h1 class="day-title">📚 할 일 모음</h1>
+    <p class="list-desc">자주 하는 공부·활동·학습지를 모아 두는 곳이에요. 하루 계획표에서 할 일을 넣을 때 여기서 골라 넣을 수 있어요.</p>
+
+    <form id="addItem" class="card add-item">
+      <select id="itemCat" aria-label="종류"></select>
+      <input id="itemName" type="text" placeholder="이름 (예: 수학 익힘책, 줄넘기)" autocomplete="off" required>
+      <input id="itemMemo" type="text" placeholder="메모 (예: 하루 2쪽, 20분)" autocomplete="off">
+      <button type="submit" class="primary">추가</button>
+    </form>
+
+    <div id="libGrid" class="lib-grid"></div>
+  </section>
+
+  <!-- 달력 -->
+  <section id="calView" class="cal-wrap" hidden>
+    <nav class="day-top">
+      <a href="#/" class="btn secondary">← 주간 계획표</a>
+      <span class="nav-right">
+        <a href="#/books" class="btn secondary">📖 독서</a>
+        <a href="#/list" class="btn secondary">📚 할 일 모음</a>
+      </span>
+    </nav>
+    <div class="day-nav">
+      <a id="prevMonth" class="arrow" href="#/cal"></a>
+      <div class="day-head-box">
+        <h1 id="calTitle" class="day-title"></h1>
+        <a id="thisMonth" class="text-btn" href="#/cal">이번 달로</a>
+      </div>
+      <a id="nextMonth" class="arrow" href="#/cal"></a>
+    </div>
+    <p class="hint">날짜를 누르면 그날 계획표 · 왼쪽 <b>N주</b>를 누르면 그 주 주간 계획표</p>
+    <div class="cal">
+      <div class="cal-row cal-head"><span></span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span><span class="sun">일</span></div>
+      <div id="calBody"></div>
+    </div>
+  </section>
+
+  <!-- 독서 기록 -->
+  <section id="booksView" class="day-wrap" hidden>
+    <nav class="day-top">
+      <a href="#/" class="btn secondary">← 주간 계획표</a>
+      <span class="nav-right">
+        <a href="#/cal" class="btn secondary">📅 달력</a>
+      </span>
+    </nav>
+    <h1 class="day-title">📖 독서 기록</h1>
+    <div id="bookStats" class="book-stats"></div>
+    <div class="book-tools">
+      <input id="bookSearch" type="search" placeholder="🔍 책 이름·작가·내용 찾기" autocomplete="off">
+      <button id="addReading2" class="primary">+ 독서 기록</button>
+    </div>
+    <div id="bookGroups"></div>
+  </section>
+</div>
+
+<!-- 일정 추가/수정 창 -->
+<dialog id="editor">
+  <form id="editorForm">
+    <h2 id="editorTitle">일정 추가</h2>
+    <label class="field">
+      <span>무엇을 하나요?</span>
+      <input id="evTitle" type="text" maxlength="30" placeholder="예: 학교, 피아노, 숙제" autocomplete="off">
+    </label>
+    <details class="picker dlg-picker">
+      <summary>📚 할 일 모음에서 고르기</summary>
+      <div id="evPicker"></div>
+    </details>
+    <div class="field">
+      <span>요일 <small id="dayHelp" class="muted">여러 개 고를 수 있어요</small></span>
+      <div id="evDays" class="chips"></div>
+    </div>
+    <label class="repeat-row">
+      <input type="checkbox" id="evRepeat">
+      <span><b>🔁 매주 반복</b> <small id="repeatHelp" class="muted"></small></span>
+    </label>
+    <div class="field">
+      <span>시간</span>
+      <div class="time-row">
+        <select id="evStart" aria-label="시작 시간"></select>
+        <span>~</span>
+        <select id="evEnd" aria-label="끝 시간"></select>
+      </div>
+    </div>
+    <div class="field">
+      <span>색깔</span>
+      <div id="evColors" class="swatches"></div>
+    </div>
+    <p id="evError" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="evDelete" class="danger">삭제</button>
+      <button type="button" id="evSkip" class="secondary" hidden>이 주만 빼기</button>
+      <span class="spacer"></span>
+      <button type="button" id="evCancel" class="secondary">취소</button>
+      <button type="submit" class="primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 주간표 "할 일" 블록 → 할 일 넣기 창 -->
+<dialog id="todoDlg">
+  <form id="tdForm">
+    <h2>✏️ 할 일 넣기</h2>
+    <p id="tdInfo" class="td-info"></p>
+    <ul id="tdList" class="td-list"></ul>
+    <div class="td-add">
+      <input id="tdText" type="text" placeholder="할 일 (아래에서 골라도 돼요)" autocomplete="off" aria-label="할 일">
+      <select id="tdTime" aria-label="시간"></select>
+      <button type="submit" class="primary">넣기</button>
+    </div>
+    <p id="tdError" class="error" role="alert"></p>
+    <div class="picker dlg-picker open-picker">
+      <div class="picker-title">📚 할 일 모음에서 고르기</div>
+      <div id="tdPicker"></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="tdEditSlot" class="text-btn">시간 고치기</button>
+      <button type="button" id="tdDay" class="text-btn">하루 계획표 보기</button>
+      <span class="spacer"></span>
+      <button type="button" id="tdClose" class="secondary">닫기</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 독서 기록 창 -->
+<dialog id="readDlg">
+  <form id="rdForm">
+    <h2 id="rdHead">📖 독서 기록</h2>
+    <label class="field">
+      <span>날짜</span>
+      <input id="rdDate" type="date" required>
+    </label>
+    <label class="field">
+      <span>책 이름</span>
+      <input id="rdTitle" type="text" maxlength="60" list="rdBooks" placeholder="예: 어린 왕자" autocomplete="off">
+      <datalist id="rdBooks"></datalist>
+    </label>
+    <div class="rd-row">
+      <label class="field"><span>작가</span><input id="rdAuthor" type="text" maxlength="40" autocomplete="off"></label>
+      <label class="field"><span>출판사</span><input id="rdPublisher" type="text" maxlength="40" autocomplete="off"></label>
+    </div>
+    <div class="field">
+      <span>읽은 쪽</span>
+      <div class="rd-pages">
+        <input id="rdFrom" type="number" min="0" max="9999" inputmode="numeric" placeholder="시작" aria-label="시작 쪽"><span>~</span>
+        <input id="rdTo" type="number" min="0" max="9999" inputmode="numeric" placeholder="끝" aria-label="끝 쪽"><span>쪽</span>
+      </div>
+    </div>
+    <label class="field">
+      <span>내용 <small class="muted">줄거리, 기억에 남는 장면, 느낀 점</small></span>
+      <textarea id="rdNote" rows="5" maxlength="2000"></textarea>
+    </label>
+    <p id="rdError" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" id="rdDelete" class="danger">삭제</button>
+      <span class="spacer"></span>
+      <button type="button" id="rdCancel" class="secondary">취소</button>
+      <button type="submit" class="primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 앱 안의 묻기 창 (이름 적기 / 확인) -->
+<dialog id="askDlg">
+  <form id="askForm" method="dialog">
+    <h2 id="askTitle"></h2>
+    <input id="askInput" maxlength="30" autocomplete="off">
+    <div class="dialog-actions">
+      <span class="spacer"></span>
+      <button type="button" id="askCancel" class="secondary">취소</button>
+      <button type="submit" class="primary">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
