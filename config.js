@@ -8,10 +8,10 @@
 // 공개 저장소(GitHub)에 올라가도 괜찮습니다. 데이터 보호는 Firestore 보안 규칙이 담당합니다.
 
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyDgTUZs0Afuegx29RJIDCO0VlbaNqpA7Ng",
+  authDomain: "gksldks-planner.firebaseapp.com",
+  projectId: "gksldks-planner",
+  storageBucket: "gksldks-planner.firebasestorage.app",
+  messagingSenderId: "39027288267",
+  appId: "1:39027288267:web:d17db7ac5bba8d50cf134e"
 };
