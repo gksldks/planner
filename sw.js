@@ -1,6 +1,6 @@
-﻿// ???뚯씪??湲곌린????ν빐 ?먯뼱 ?ㅽ봽?쇱씤?먯꽌???대━寃??⑸땲??
-// ???뚯씪??怨좎튇 ?ㅼ뿉??VERSION ?レ옄瑜??щ젮 二쇱꽭??
-const VERSION = 'v3';
+// 앱 파일을 기기에 저장해 두어 오프라인에서도 열리게 합니다.
+// 앱 파일을 고친 뒤에는 VERSION 숫자를 올려 주세요.
+const VERSION = 'v4';
 const CACHE = `planner-${VERSION}`;
 const ASSETS = [
   './',
@@ -31,7 +31,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // ?????뚯씪: ?명꽣?룹씠 ?섎㈃ 理쒖떊 ?뚯씪, ???섎㈃ ??ν빐 ???뚯씪
+  // 내 앱 파일: 인터넷이 되면 최신 파일, 안 되면 저장해 둔 파일
   if (url.origin === self.location.origin) {
     e.respondWith(
       fetch(req)
@@ -45,7 +45,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Firebase ?쇱씠釉뚮윭由??뚯씪: ??踰?諛쏆쑝硫???ν빐 ?먭퀬 ?ъ궗??  if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
+  // Firebase 라이브러리 파일: 한 번 받으면 저장해 두고 재사용
+  if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
     e.respondWith(
       caches.match(req).then((cached) => cached || fetch(req).then((res) => {
         const copy = res.clone();
