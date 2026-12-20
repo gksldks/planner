@@ -1,6 +1,6 @@
 // 앱 파일을 기기에 저장해 두어 오프라인에서도 열리게 합니다.
 // 앱 파일을 고친 뒤에는 VERSION 숫자를 올려 주세요.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = `planner-${VERSION}`;
 const ASSETS = [
   './',
@@ -15,7 +15,10 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' → 브라우저에 남아 있는 예전 파일 말고 서버의 최신 파일로 저장
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -31,10 +34,10 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // 내 앱 파일: 인터넷이 되면 최신 파일, 안 되면 저장해 둔 파일
+  // 내 앱 파일: 인터넷이 되면 최신 파일(서버에 꼭 확인), 안 되면 저장해 둔 파일
   if (url.origin === self.location.origin) {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
