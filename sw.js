@@ -1,6 +1,6 @@
 // 앱 파일을 기기에 저장해 두어 오프라인에서도 열리게 합니다.
 // 앱 파일을 고친 뒤에는 VERSION 숫자를 올려 주세요.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `planner-${VERSION}`;
 const ASSETS = [
   './',

@@ -363,15 +363,16 @@ table.todo { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .picker { margin-top: 10px; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; }
 .picker summary { cursor: pointer; font-weight: 700; color: var(--primary); font-size: .95rem; }
 .picker[open] summary { margin-bottom: 8px; }
-.pick-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; }
-.pick-cat { font-size: .8rem; font-weight: 700; color: var(--muted); min-width: 3.5em; }
+.pick-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 0; }
+.pick-cat { font-size: .75rem; font-weight: 700; color: var(--muted); min-width: 3.5em; }
 .pick {
   border: 1px solid rgba(0, 0, 0, .08);
   background: var(--cat);
   border-radius: 999px;
-  padding: 6px 12px;
-  font-size: .9rem;
-  font-weight: 600;
+  padding: 2px 9px;
+  font-size: .78rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 .pick:hover { filter: brightness(.96); }
 

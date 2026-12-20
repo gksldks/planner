@@ -630,7 +630,7 @@ function renderDay(dateStr) {
       <td><span class="t-fixed" title="이름은 주간표 블록에서 고쳐요">${esc(t.text)}</span></td>
       <td class="c-time"><span class="t-when">${show(t.time)}~${show(t.end)}</span></td>
       <td class="c-min"><input type="number" class="t-min ${t.minutes != null ? '' : 'empty'}" min="0" max="999" inputmode="numeric" value="${t.minutes ?? ''}" aria-label="소요 시간(분)"> 분</td>
-      <td class="c-del"></td>
+      <td class="c-del"><button type="button" class="t-del" aria-label="이 날 할 일에서 빼기" title="이 날 할 일에서 빼기">✕</button></td>
     </tr>` : `
     <tr data-id="${t.id}" class="${t.done ? 'done' : ''}">
       <td class="c-check"><input type="checkbox" class="t-done" ${t.done ? 'checked' : ''} aria-label="완료"></td>
@@ -656,8 +656,10 @@ function taskEventsOn(dateStr) {
   const date = fromIso(dateStr);
   const key = dayKeyOf(date);
   const todos = state.todos[dateStr] || [];
+  const log = state.taskLog[dateStr] || {};
   return eventsOfWeek(iso(mondayOf(date)))
     .filter((e) => e.task && e.day === key && e.title.trim() !== TODO_SLOT // 이름이 "할 일"인 빈 칸은 목록에 안 넣음
+      && !log[e.id]?.hidden // ✕로 이 날만 뺀 것
       && !todos.some((t) => insideBlock(e, t)));
 }
 function dayItems(dateStr) {
@@ -723,7 +725,12 @@ $('todoBody').addEventListener('click', (e) => {
   if (!e.target.closest('.t-del')) return;
   const { key, todo } = findTodo(e.target);
   if (!todo) return;
-  state.todos[key] = state.todos[key].filter((t) => t !== todo);
+  if (e.target.closest('tr').dataset.ev) {
+    // 블록에서 온 할 일 → 블록은 두고 이 날 목록에서만 빼기
+    todo.hidden = true;
+  } else {
+    state.todos[key] = state.todos[key].filter((t) => t !== todo);
+  }
   commit();
 });
 
