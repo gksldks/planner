@@ -307,7 +307,7 @@ table.todo { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .todo input:hover { border-color: var(--line); }
 .todo input:focus { border-color: var(--primary); outline: none; background: #fff; }
 .todo input.t-min { width: 60px; text-align: right; background: var(--line-soft); }
-.todo tr.done .t-text { text-decoration: line-through; color: var(--muted); }
+.todo tr.done .t-text, .todo tr.done .t-fixed {text-decoration: line-through; color: var(--muted); }
 .t-del { background: none; border: 0; color: var(--muted); width: 34px; height: 34px; border-radius: 8px; font-size: 1.05rem; }
 .t-del:hover { color: var(--danger); background: #fff0f0; }
 
@@ -434,6 +434,11 @@ table.todo { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .repeat-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 14px; padding: 10px 12px; background: var(--line-soft); border-radius: 10px; cursor: pointer; }
 .repeat-row input { width: 20px; height: 20px; accent-color: var(--primary); flex: none; margin: 0; }
 .repeat-row small { font-weight: 500; }
+.task-row { background: #fff8d6; }
+/* 일정에서 온 할 일 */
+.todo tr.from-ev .t-fixed { display: inline-block; padding: 6px 2px; font-size: 1rem; }
+.ev-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #ffee99; color: #6b5400; font-size: .72rem; font-weight: 700; vertical-align: middle; }
+.todo tr.from-ev .t-when { color: var(--muted, #667); font-size: .95rem; padding-left: 4px; }
 
 /* ================= 달력 ================= */
 .cal-wrap { max-width: 1100px; margin: 0 auto; }

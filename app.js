@@ -26,9 +26,6 @@ const PRESET = [
   [['tue', 'thu'], '수학', '16:30', '17:50', SKY],
   [['wed'], '영어', '16:00', '16:50', SKY],
   [['fri'], '기파랑', '15:00', '18:00', SKY],
-  [['mon'], '할 일', '16:00', '16:30', YELLOW],
-  [['tue', 'thu'], '할 일', '15:30', '16:00', YELLOW],
-  [['mon', 'tue', 'wed', 'thu'], '할 일', '20:00', '21:00', YELLOW],
   [['mon', 'tue', 'wed', 'thu'], '독서', '21:00', '21:30', GREEN],
 ];
 const presetEvents = () => PRESET.flatMap(([days, title, start, end, color]) =>
@@ -42,6 +39,7 @@ const newState = () => ({
   title: '나의 주간 계획표', startHour: 7, endHour: 23,
   events: presetEvents(), todos: {}, library: newLibrary(),
   reading: [], // 독서 기록 [{id, date, title, author, publisher, from, to, note}]
+  taskLog: {}, // "할 일 목록에 넣기" 일정의 날짜별 완료·소요 시간 {날짜: {일정id: {done, minutes}}}
 });
 
 let state = newState();
@@ -112,6 +110,7 @@ function normalize(s) {
       items: Array.isArray(s.library?.items) ? s.library.items : [],
     },
     reading: Array.isArray(s.reading) ? s.reading : [],
+    taskLog: s.taskLog && typeof s.taskLog === 'object' ? s.taskLog : {},
   };
 }
 
@@ -455,6 +454,7 @@ function openEditor({ id, day, start, week }) {
   $('editorTitle').textContent = ev ? '일정 고치기' : '일정 추가';
   $('dayHelp').textContent = ev ? '' : '여러 개 고를 수 있어요';
   $('evRepeat').checked = ev ? Boolean(ev.repeat) : false;
+  $('evTask').checked = Boolean(ev?.task);
   $('evSkip').hidden = !ev?.repeat;
   $('evDelete').textContent = ev?.repeat ? '매주 삭제' : '삭제';
   updateRepeatHelp();
@@ -526,10 +526,12 @@ $('editorForm').addEventListener('submit', (e) => {
   if (toMin(end) <= toMin(start)) return fail('끝나는 시간이 시작 시간보다 늦어야 해요.');
 
   const repeat = $('evRepeat').checked;
+  const task = $('evTask').checked;
   if (editingId) {
     const ev = state.events.find((x) => x.id === editingId);
     if (ev) {
       Object.assign(ev, { title, start, end, color: selColor, day: [...selDays][0] });
+      if (task) ev.task = true; else delete ev.task;
       if (ev.repeat && !repeat) {        // 매주 → 이 주에만
         Object.assign(ev, { repeat: false, week: edWeek });
         delete ev.from; delete ev.skip;
@@ -543,6 +545,7 @@ $('editorForm').addEventListener('submit', (e) => {
       const id = newId();
       state.events.push({
         id, day, title, start, end, color: selColor,
+        ...(task ? { task: true } : {}),
         ...(repeat ? { repeat: true, from: edWeek } : { repeat: false, week: edWeek }),
       });
       justAdded.add(id);
@@ -607,8 +610,15 @@ function renderDay(dateStr) {
       </li>`).join('')
     : '<li class="r-empty">아직 일과가 없어요. <b>+ 일과 추가</b>를 눌러요.</li>';
 
-  const todos = (state.todos[dateStr] || []).slice().sort(byTime);
-  $('todoBody').innerHTML = todos.map((t) => `
+  const todos = dayItems(dateStr).sort(byTime);
+  $('todoBody').innerHTML = todos.map((t) => t.ev ? `
+    <tr data-ev="${t.ev}" class="from-ev ${t.done ? 'done' : ''}">
+      <td class="c-check"><input type="checkbox" class="t-done" ${t.done ? 'checked' : ''} aria-label="완료"></td>
+      <td><span class="t-fixed" title="이름은 일정에서 고쳐요">${esc(t.text)}</span><span class="ev-tag">일정</span></td>
+      <td class="c-time"><span class="t-when">${show(t.time)}~${show(t.end)}</span></td>
+      <td class="c-min"><input type="number" class="t-min ${t.minutes != null ? '' : 'empty'}" min="0" max="999" inputmode="numeric" value="${t.minutes ?? ''}" aria-label="소요 시간(분)"> 분</td>
+      <td class="c-del"></td>
+    </tr>` : `
     <tr data-id="${t.id}" class="${t.done ? 'done' : ''}">
       <td class="c-check"><input type="checkbox" class="t-done" ${t.done ? 'checked' : ''} aria-label="완료"></td>
       <td><input type="text" class="t-text" value="${esc(t.text)}" aria-label="할 일"></td>
@@ -622,8 +632,26 @@ function renderDay(dateStr) {
   renderDayReading(dateStr);
 }
 
+/*
+ * 그날의 해야 할 일 = 직접 적은 할 일 + "할 일 목록에 넣기"를 체크한 일정
+ * 일정에서 온 할 일의 완료·소요 시간은 taskLog[날짜][일정id]에 따로 저장
+ */
+function taskEventsOn(dateStr) {
+  const date = fromIso(dateStr);
+  const key = dayKeyOf(date);
+  return eventsOfWeek(iso(mondayOf(date))).filter((e) => e.task && e.day === key);
+}
+function dayItems(dateStr) {
+  const log = state.taskLog[dateStr] || {};
+  const fromEvents = taskEventsOn(dateStr).map((e) => ({
+    ev: e.id, text: e.title, time: e.start, end: e.end,
+    done: Boolean(log[e.id]?.done), minutes: log[e.id]?.minutes ?? null,
+  }));
+  return [...(state.todos[dateStr] || []), ...fromEvents];
+}
+
 function updateProgress(key) {
-  const todos = state.todos[key] || [];
+  const todos = dayItems(key);
   const done = todos.filter((t) => t.done).length;
   const total = todos.length;
   $('progressText').textContent = total
@@ -637,8 +665,13 @@ function updateProgress(key) {
 
 function findTodo(el) {
   const key = $('dayView').dataset.date;
-  const id = el.closest('tr')?.dataset.id;
-  return { key, todo: (state.todos[key] || []).find((t) => t.id === id) };
+  const tr = el.closest('tr');
+  const evId = tr?.dataset.ev;
+  if (evId) { // 일정에서 온 할 일 → 날짜별 기록을 바로 고침
+    const day = (state.taskLog[key] ||= {});
+    return { key, todo: (day[evId] ||= { done: false, minutes: null }) };
+  }
+  return { key, todo: (state.todos[key] || []).find((t) => t.id === tr?.dataset.id) };
 }
 
 $('todoBody').addEventListener('input', (e) => {
@@ -698,9 +731,10 @@ $('addRoutine').addEventListener('click', () => openEditor({
 $('resetDay').addEventListener('click', async () => {
   const key = $('dayView').dataset.date;
   const todos = state.todos[key] || [];
-  if (!todos.length) return;
+  if (!todos.length && !taskEventsOn(key).length) return;
   if (!(await ask('새로 시작할까요? 완료 체크와 소요 시간이 모두 지워져요. (할 일 목록은 그대로예요)'))) return;
   todos.forEach((t) => { t.done = false; t.minutes = null; });
+  delete state.taskLog[key];
   commit();
 });
 
@@ -925,12 +959,12 @@ function renderCal(y, m) {
     const cells = DAYS.map((d, i) => {
       const date = addDays(w, i);
       const ds = iso(date);
-      const todos = (state.todos[ds] || []).filter((t) => t.text.trim()).sort(byTime);
+      const todos = dayItems(ds).filter((t) => t.text.trim()).sort(byTime);
       const done = todos.filter((t) => t.done).length;
       const lines = [
         ...once.filter((e) => e.day === d.key).sort((a, b) => toMin(a.start) - toMin(b.start))
           .map((e) => `<span class="cal-ev" style="--c:${esc(e.color)}">${esc(e.title)}</span>`),
-        ...todos.map((t) => `<span class="cal-todo ${t.done ? 'done' : ''}">${t.done ? '✓' : '·'} ${esc(t.text)}</span>`),
+        ...todos.filter((t) => !t.ev).map((t) => `<span class="cal-todo ${t.done ? 'done' : ''}">${t.done ? '✓' : '·'} ${esc(t.text)}</span>`),
       ];
       const more = lines.length > CAL_MAX ? `<span class="cal-more">+${lines.length - CAL_MAX}개 더</span>` : '';
       const count = todos.length
