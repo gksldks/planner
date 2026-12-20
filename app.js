@@ -19,6 +19,7 @@ const COLORS = [
 ];
 /* 처음 시작할 때 들어가 있는 기본 시간표 */
 const GRAY = '#e3e5e9', SKY = '#aee3f5', YELLOW = '#ffee99', GREEN = '#c2edb0';
+const TODO_SLOT = '할 일'; // 기본 할 일 블록 이름
 const PRESET = [
   // [요일들, 제목, 시작, 끝, 색]
   [['mon', 'tue', 'thu', 'fri'], '학교', '08:30', '14:50', GRAY],
@@ -26,10 +27,16 @@ const PRESET = [
   [['tue', 'thu'], '수학', '16:30', '17:50', SKY],
   [['wed'], '영어', '16:00', '16:50', SKY],
   [['fri'], '기파랑', '15:00', '18:00', SKY],
+  [['mon'], '할 일', '16:00', '16:30', YELLOW],
+  [['tue', 'thu'], '할 일', '15:30', '16:00', YELLOW],
+  [['mon', 'tue', 'wed', 'thu'], '할 일', '20:00', '21:00', YELLOW],
   [['mon', 'tue', 'wed', 'thu'], '독서', '21:00', '21:30', GREEN],
 ];
 const presetEvents = () => PRESET.flatMap(([days, title, start, end, color]) =>
-  days.map((day) => ({ id: `${day}-${title}-${start}`, day, title, start, end, color, repeat: true })));
+  days.map((day) => ({
+    id: `${day}-${title}-${start}`, day, title, start, end, color, repeat: true,
+    ...(title === TODO_SLOT ? { task: true } : {}),
+  })));
 
 /* 할 일 모음 기본 종류 */
 const DEFAULT_CATS = ['국어', '수학', '영어', '독서', '운동', '예체능', '생활'];
@@ -92,7 +99,9 @@ function normalize(s) {
   if (!s || typeof s !== 'object') return d;
   // 예전 방식(요일별) → 새 방식(매주 반복 일정 + 날짜별 할 일)으로 옮기기
   const events = (Array.isArray(s.events) ? s.events : [])
-    .map((e) => (e.repeat === undefined ? { ...e, repeat: !e.week } : e));
+    .map((e) => (e.repeat === undefined ? { ...e, repeat: !e.week } : e))
+    // 이름이 "할 일"인 예전 블록 → 할 일 블록으로
+    .map((e) => (e.task === undefined && e.title === TODO_SLOT ? { ...e, task: true } : e));
   const todos = s.todos && typeof s.todos === 'object' ? { ...s.todos } : {};
   const pw = fromIso(planWeek());
   DAYS.forEach((day, i) => {
@@ -231,14 +240,13 @@ function layout(events) {
 
 /*
  * 하루 계획표의 할 일을 주간표에 표시하기
- * - 할 일 시간이 "할 일" 블록 안에 있으면 → 그 블록 안에 할 일 이름으로 표시
+ * - 할 일 시간이 할 일 블록(task) 안에 있으면 → 그 블록 안에 할 일 이름으로 표시
  * - 아니면 → 그 시간에 30분짜리 블록으로 따로 표시
  */
-const TODO_SLOT = '할 일';
 const TODO_MINUTES = 30;
 function weekItemsFor(weekEvents, dayKey, date) {
   const evs = weekEvents.filter((e) => e.day === dayKey);
-  const slots = evs.filter((e) => e.title === TODO_SLOT);
+  const slots = evs.filter((e) => e.task);
   const inSlot = new Map();
   const loose = [];
   const todos = (state.todos[date] || []).filter((t) => t.time).sort(byTime);
@@ -301,9 +309,10 @@ function renderWeek(week) {
       const s = Math.max(e._s, sh * 60), en = Math.min(e._e, eh * 60);
       if (en <= s) return '';
       const todos = e.todo ? [e.todo] : (inSlot.get(e.id) || []);
+      const blockDone = e.task && !todos.length && state.taskLog[date]?.[e.id]?.done; // 빈 할 일 블록을 완료함
       const titleHtml = todos.length
         ? todos.map((t) => `<span class="ev-todo ${t.done ? 'done' : ''}">${t.done ? '✓ ' : ''}${esc(t.text)}</span>`).join('')
-        : esc(e.title);
+        : blockDone ? `<span class="ev-todo done">✓ ${esc(e.title)}</span>` : esc(e.title);
       const tip = todos.length ? todos.map((t) => t.text).join(', ') : e.title;
       const cls = [e.todo ? 'todo-block' : '', todos.length > 1 ? 'multi' : '', justAdded.has(e.id) ? 'entering' : ''].join(' ');
       return `<div class="event ${cls} ${e.repeat === false ? 'once' : ''}" data-id="${e.id}" data-date="${date}"
@@ -392,7 +401,7 @@ $('weekBody').addEventListener('click', (e) => {
   const ev = e.target.closest('.event');
   if (ev?.classList.contains('todo-block')) { location.hash = `#/day/${ev.dataset.date}`; return; }
   const clicked = ev && state.events.find((x) => x.id === ev.dataset.id);
-  if (clicked?.title === TODO_SLOT) return openTodoDialog(clicked.id, ev.dataset.date); // "할 일" 블록 → 할 일 넣기
+  if (clicked?.task) return openTodoDialog(clicked.id, ev.dataset.date); // 할 일 블록 → 할 일 넣기
   if (ev) return openEditor({ id: ev.dataset.id, week });
   const slot = e.target.closest('.slot');
   if (slot) openEditor({ day: slot.dataset.day, start: slot.dataset.time, week });
@@ -481,6 +490,10 @@ function updateRepeatHelp() {
     : `${md(mon)}~${md(addDays(mon, 6))} 이 주에만 들어가요`;
 }
 $('evRepeat').addEventListener('change', updateRepeatHelp);
+/* 새 블록에서 "할 일 블록"을 체크하면 색을 노랑으로 (바꿀 수 있음) */
+$('evTask').addEventListener('change', () => {
+  if (!editingId && $('evTask').checked) { selColor = YELLOW; renderSwatches(); }
+});
 
 function renderChips() {
   const chips = DAYS.map((d) =>
@@ -633,13 +646,18 @@ function renderDay(dateStr) {
 }
 
 /*
- * 그날의 해야 할 일 = 직접 적은 할 일 + "할 일 목록에 넣기"를 체크한 일정
- * 일정에서 온 할 일의 완료·소요 시간은 taskLog[날짜][일정id]에 따로 저장
+ * 그날의 해야 할 일 = 직접 적은 할 일 + 비어 있는 할 일 블록
+ * - 할 일 블록 안에 할 일을 넣었으면 → 넣은 할 일들만 목록에 (블록은 빠짐)
+ * - 아무것도 안 넣었으면 → 블록 이름 그대로 한 줄
+ * 블록에서 온 줄의 완료·소요 시간은 taskLog[날짜][일정id]에 따로 저장
  */
+const insideBlock = (e, t) => t.time && toMin(t.time) >= toMin(e.start) && toMin(t.time) < toMin(e.end);
 function taskEventsOn(dateStr) {
   const date = fromIso(dateStr);
   const key = dayKeyOf(date);
-  return eventsOfWeek(iso(mondayOf(date))).filter((e) => e.task && e.day === key);
+  const todos = state.todos[dateStr] || [];
+  return eventsOfWeek(iso(mondayOf(date)))
+    .filter((e) => e.task && e.day === key && !todos.some((t) => insideBlock(e, t)));
 }
 function dayItems(dateStr) {
   const log = state.taskLog[dateStr] || {};
